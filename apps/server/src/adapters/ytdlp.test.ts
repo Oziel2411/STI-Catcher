@@ -389,5 +389,6 @@ describe('createYtdlp', () => {
     });
     expect(onInfo).toHaveBeenCalledWith(expect.objectContaining({ title: 'Me at the zoo' }));
     expect(onProgress).toHaveBeenCalledWith(expect.objectContaining({ phase: 'merging' }));
+    expect(runStreaming.mock.calls[0]?.[2]?.lowPriority).toBe(true);
   });
 });

@@ -5,6 +5,7 @@ import {
   createFfmpegProgressTracker,
   createFfmpegRunner,
   FfmpegError,
+  withThreadLimit,
 } from './ffmpeg.ts';
 import type { StreamingRunner } from './process.ts';
 
@@ -189,5 +190,39 @@ describe('createFfmpegRunner', () => {
     }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(FfmpegError);
     expect((error as FfmpegError).stderrTail).toEqual(['Error: algo']);
+  });
+
+  const capture = () => {
+    const calls: { args: readonly string[]; lowPriority: boolean | undefined }[] = [];
+    const run: StreamingRunner = (_file, args, options) => {
+      calls.push({ args, lowPriority: options.lowPriority });
+      return Promise.resolve({ exitCode: 0, stderrTail: [] });
+    };
+    return { calls, run };
+  };
+  const runOptions = { signal: new AbortController().signal, totalDurationSeconds: null };
+
+  it('siempre pide prioridad baja', async () => {
+    const { calls, run } = capture();
+    await createFfmpegRunner(run, 'ff.exe')(['-i', 'in.mp4', 'out.mp4'], runOptions);
+    expect(calls[0]?.lowPriority).toBe(true);
+  });
+
+  it('con threads 0 no cambia los argumentos', async () => {
+    const { calls, run } = capture();
+    await createFfmpegRunner(run, 'ff.exe', 0)(['-i', 'in.mp4', 'out.mp4'], runOptions);
+    expect(calls[0]?.args).toEqual(['-i', 'in.mp4', 'out.mp4']);
+  });
+
+  it('con threads 2 pone -threads 2 justo antes de la salida', async () => {
+    const { calls, run } = capture();
+    await createFfmpegRunner(run, 'ff.exe', 2)(['-i', 'in.mp4', 'out.mp4'], runOptions);
+    expect(calls[0]?.args).toEqual(['-i', 'in.mp4', '-threads', '2', 'out.mp4']);
+  });
+});
+
+describe('withThreadLimit', () => {
+  it('devuelve un array vacío igual', () => {
+    expect(withThreadLimit([], 2)).toEqual([]);
   });
 });

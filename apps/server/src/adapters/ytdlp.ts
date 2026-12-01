@@ -617,6 +617,8 @@ export function createYtdlp(deps: YtdlpDeps): Ytdlp {
           onStdoutLine: onLine,
           onStderrLine: onLine,
           stderrTailLines: 40,
+          // Prioridad baja (D-116): los ffmpeg que lanza yt-dlp la heredan en Windows.
+          lowPriority: true,
         },
       );
       if (result.exitCode !== 0) {

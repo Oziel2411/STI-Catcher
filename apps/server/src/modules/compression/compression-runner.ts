@@ -138,7 +138,6 @@ export function createCompressionRunner(deps: CompressionRunnerDeps): JobRunner 
             await deps.runFfmpeg(run.args, {
               signal,
               totalDurationSeconds: plan.totalDurationSeconds,
-              lowPriority: true,
               onProgress: (p) => {
                 // Dos pasadas: la primera es 0–50 % y la segunda 50–100 %.
                 const percent =

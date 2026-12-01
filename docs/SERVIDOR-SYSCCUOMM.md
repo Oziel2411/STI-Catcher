@@ -36,17 +36,17 @@ Respuestas del responsable de la app:
 
 ## Decisiones para este equipo
 
-| Qué          | Valor                                                                                             | Por qué                                                                                              |
-| ------------ | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Puerto       | `PORT=3000`                                                                                       | 443 es de Apache; 3000 está libre y es el mismo de hoy.                                              |
-| Dirección    | **`https://192.168.3.78:3000`** (y `https://srv-sysccuomm:3000` si el nombre resuelve en las PCs) | Sin DNS interno, la IP es lo único seguro. **A confirmar.**                                          |
-| `PUBLIC_URL` | `https://192.168.3.78:3000`                                                                       | El link para recuperar la contraseña tiene que abrir en cualquier PC.                                |
-| Código       | `D:\Aplicaciones\Catcher\app`                                                                     | Criterio de Juan Pablo: C: sistema y programas; D: apps propias, cada una en su carpeta; E: backups. |
-| Datos        | `D:\Aplicaciones\Catcher\storage`, `D:\Aplicaciones\Catcher\data`, `D:\Aplicaciones\Catcher\logs` | Todo lo de la app junto en `D:\Aplicaciones\Catcher`. Node.js queda en C: (es un programa).          |
-| Backups      | `E:\STI-Catcher` (lo administra Juan Pablo)                                                       | E: es el disco de backups.                                                                           |
-| Certificado  | CA nueva con mkcert; incluye `srv-sysccuomm`, 192.168.3.78, 192.168.5.191 y localhost             | `new-certificate.ps1` toma el nombre y todas las IPs solo.                                           |
-| Suspensión   | No hace falta `-DisableSleep`                                                                     | Ya está en «nunca».                                                                                  |
-| Trabajos     | `MAX_CONCURRENT_JOBS=2`                                                                           | 4 núcleos, compartidos con los otros sistemas del equipo.                                            |
+| Qué          | Valor                                                                                             | Por qué                                                                                                               |
+| ------------ | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Puerto       | `PORT=3000`                                                                                       | 443 es de Apache; 3000 está libre y es el mismo de hoy.                                                               |
+| Dirección    | **`https://192.168.3.78:3000`** (y `https://srv-sysccuomm:3000` si el nombre resuelve en las PCs) | Sin DNS interno, la IP es lo único seguro. **A confirmar.**                                                           |
+| `PUBLIC_URL` | `https://192.168.3.78:3000`                                                                       | El link para recuperar la contraseña tiene que abrir en cualquier PC.                                                 |
+| Código       | `D:\Aplicaciones\Catcher\app`                                                                     | Criterio de Juan Pablo: C: sistema y programas; D: apps propias, cada una en su carpeta; E: backups.                  |
+| Datos        | `D:\Aplicaciones\Catcher\storage`, `D:\Aplicaciones\Catcher\data`, `D:\Aplicaciones\Catcher\logs` | Todo lo de la app junto en `D:\Aplicaciones\Catcher`. Node.js queda en C: (es un programa).                           |
+| Backups      | `E:\STI-Catcher` (lo administra Juan Pablo)                                                       | E: es el disco de backups.                                                                                            |
+| Certificado  | CA nueva con mkcert; incluye `srv-sysccuomm`, 192.168.3.78, 192.168.5.191 y localhost             | `new-certificate.ps1` toma el nombre y todas las IPs solo.                                                            |
+| Suspensión   | No hace falta `-DisableSleep`                                                                     | Ya está en «nunca».                                                                                                   |
+| Trabajos     | `MAX_CONCURRENT_JOBS=1` y `FFMPEG_THREADS=2`                                                      | 4 núcleos compartidos con Apache y otros sistemas: los trabajos tardan más pero el equipo sigue respondiendo (D-116). |
 
 ## Antes del día (no corta el servicio actual)
 

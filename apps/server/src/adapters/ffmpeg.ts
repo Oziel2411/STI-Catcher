@@ -216,18 +216,31 @@ export type FfmpegRunOptions = {
   /** Para calcular el porcentaje. null si no se conoce. */
   totalDurationSeconds: number | null;
   onProgress?: (progress: FfmpegProgress) => void;
-  /** Prioridad baja del proceso (compresión, D-108). */
-  lowPriority?: boolean;
 };
 
 export type FfmpegRunner = (args: readonly string[], options: FfmpegRunOptions) => Promise<void>;
 
-export function createFfmpegRunner(run: StreamingRunner, ffmpegPath: string): FfmpegRunner {
-  return async (args, { signal, totalDurationSeconds, onProgress, lowPriority }) => {
+/**
+ * Limita los hilos de ffmpeg (`FFMPEG_THREADS`, D-116). `-threads` se inserta justo antes del
+ * último argumento (el archivo de salida) porque es una opción de salida: puesta antes de
+ * `-i` valdría para la entrada. Con `threads <= 0` o sin argumentos, no cambia nada.
+ */
+export function withThreadLimit(args: readonly string[], threads: number): readonly string[] {
+  if (threads <= 0 || args.length === 0) return args;
+  return [...args.slice(0, -1), '-threads', String(threads), ...args.slice(-1)];
+}
+
+export function createFfmpegRunner(
+  run: StreamingRunner,
+  ffmpegPath: string,
+  threads = 0,
+): FfmpegRunner {
+  return async (args, { signal, totalDurationSeconds, onProgress }) => {
     const tracker = createFfmpegProgressTracker(totalDurationSeconds);
-    const result = await run(ffmpegPath, args, {
+    // Siempre con prioridad baja: la PC es compartida (D-116).
+    const result = await run(ffmpegPath, withThreadLimit(args, threads), {
       signal,
-      ...(lowPriority ? { lowPriority } : {}),
+      lowPriority: true,
       onStdoutLine: (line) => {
         const progress = tracker.push(line);
         if (progress) onProgress?.(progress);
