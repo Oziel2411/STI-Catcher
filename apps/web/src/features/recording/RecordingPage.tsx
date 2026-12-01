@@ -202,6 +202,14 @@ function Recorder() {
             </div>
           )}
 
+          {(preview || phase.kind === 'scheduled') && (
+            <div className="alert alert-info" role="note">
+              No bloquees la PC (Win+L) mientras graba: con la sesión bloqueada Windows no deja
+              capturar la pantalla, ni siquiera una pestaña, y la grabación se corta. Si te vas a
+              alejar, apagá solo el monitor y fijate que la PC no se bloquee sola.
+            </div>
+          )}
+
           {phase.kind === 'recording' && (
             <div className="recording-status" aria-live="polite">
               <span className="recording-dot" aria-hidden="true" />
