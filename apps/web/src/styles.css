@@ -1571,11 +1571,11 @@ input[type='radio'] {
 
 .links-table {
   /*
-   * Las columnas fijas suman 52,2rem: el mínimo le deja a Video unos 18rem.
+   * Las columnas fijas suman 61,2rem: el mínimo le deja a Video unos 18rem.
    * Con menos, en ventanas angostas el título y el error se aplastaban a una
    * palabra por renglón; mejor que la tabla se desplace de costado.
    */
-  min-width: 70rem;
+  min-width: 79rem;
   /* Anchos fijos: las columnas no saltan cuando una fila cambia de estado. */
   table-layout: fixed;
 }
@@ -1593,7 +1593,8 @@ input[type='radio'] {
 }
 
 .links-table .col-quality {
-  width: 15rem;
+  /* Resolución + compresión en un renglón; el códec baja si no entra. */
+  width: 24rem;
 }
 
 .links-table .col-state {
@@ -1715,11 +1716,13 @@ input[type='radio'] {
 
 .quality-pair {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
+/* Sin achicarse por debajo del texto: si no entran, el siguiente baja de renglón. */
 .quality-pair .select-compact {
-  min-width: 0;
+  flex: 0 0 auto;
 }
 
 .gif-range {
