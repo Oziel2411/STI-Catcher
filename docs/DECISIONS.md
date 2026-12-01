@@ -340,7 +340,7 @@ Antes de instalar D-113 en el servidor apareció el pedido: un borrado por error
 - **Encadenados:** no cambia la regla de D-113. Si una conversión, compresión o recorte en curso lee el archivo, no se manda a la papelera (409 `SOURCE_IN_USE`). Cada trabajo va solo: mandar una descarga a la papelera no se lleva su conversión terminada. Un trabajo en la papelera no sirve como origen (está `expired`): primero hay que restaurarlo.
 - **Web:** tercera pestaña del Historial, «Papelera» (`?scope=papelera`), sin búsqueda ni filtros. Muestra cuánto ocupa todo y cuántos días se guarda, y cada fila con qué se borró, cuándo y cuándo se borra sola, con «Restaurar» y el ícono de borrar para siempre. Las casillas permiten restaurar o borrar varios a la vez, y «Vaciar la papelera» borra todo. No va en vivo: se vuelve a pedir después de cada acción. Los mensajes de confirmación del Historial dicen que va a la papelera, y después de borrar aparece un aviso con «Ver la papelera».
 
-### D-116 — El análisis pide solo los campos que usa, y el log dice por qué falló · Vigente
+### D-117 — El análisis pide solo los campos que usa, y el log dice por qué falló · Vigente
 
 El 27/11/2026, en el servidor, un directo de YouTube recién terminado (`live_status=post_live`, que YouTube todavía procesaba) fallaba con «yt-dlp no pudo procesar el video» y el log no tenía nada: `stderr` vacío. Medido a mano: la salida de `yt-dlp -J` pesaba **103 MB** (lista cada fragmento de cada formato), la app guardaba hasta 32 MB, el JSON cortado no se podía leer y se clasificaba como `UNKNOWN` sin motivo.
 
