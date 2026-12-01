@@ -340,6 +340,16 @@ Antes de instalar D-113 en el servidor apareció el pedido: un borrado por error
 - **Encadenados:** no cambia la regla de D-113. Si una conversión, compresión o recorte en curso lee el archivo, no se manda a la papelera (409 `SOURCE_IN_USE`). Cada trabajo va solo: mandar una descarga a la papelera no se lleva su conversión terminada. Un trabajo en la papelera no sirve como origen (está `expired`): primero hay que restaurarlo.
 - **Web:** tercera pestaña del Historial, «Papelera» (`?scope=papelera`), sin búsqueda ni filtros. Muestra cuánto ocupa todo y cuántos días se guarda, y cada fila con qué se borró, cuándo y cuándo se borra sola, con «Restaurar» y el ícono de borrar para siempre. Las casillas permiten restaurar o borrar varios a la vez, y «Vaciar la papelera» borra todo. No va en vivo: se vuelve a pedir después de cada acción. Los mensajes de confirmación del Historial dicen que va a la papelera, y después de borrar aparece un aviso con «Ver la papelera».
 
+### D-116 — El análisis pide solo los campos que usa, y el log dice por qué falló · Vigente
+
+El 27/11/2026, en el servidor, un directo de YouTube recién terminado (`live_status=post_live`, que YouTube todavía procesaba) fallaba con «yt-dlp no pudo procesar el video» y el log no tenía nada: `stderr` vacío. Medido a mano: la salida de `yt-dlp -J` pesaba **103 MB** (lista cada fragmento de cada formato), la app guardaba hasta 32 MB, el JSON cortado no se podía leer y se clasificaba como `UNKNOWN` sin motivo.
+
+- **Análisis sin `-J`:** `buildProbeArgs` imprime con `-O` tres líneas con prefijo: `STI_PROBE_INFO` (título, miniatura, duración, sitio, URL, autor, estado en vivo y los códecs/altura propios), `STI_PROBE_FORMATS` (por formato: id, códecs y altura) y, solo para listas, `playlist:STI_PROBE_PLAYLIST`. `parseProbePrint` arma con eso el mismo objeto que `-J`, y `mapProbeOutput` no cambia. «Me at the zoo» pasa de ~150 KB a 2 KB.
+- **`--simulate` explícito:** `-O` implica simular solo si todas sus líneas son de la etapa del video; la de `playlist:` es posterior y, sin `--simulate`, yt-dlp descargaba el video entero (pasó al probarlo).
+- **`--flat-playlist`:** un link de lista no resuelve cada video (antes `-J` los analizaba todos antes de rechazar el link). No afecta a un video suelto.
+- **Tope de 4 MB:** si la salida llega igual, no se intenta leer y el usuario ve `TOO_LARGE`: el sitio devolvió demasiados datos, pasa con directos recién terminados, probar en unas horas.
+- **Log:** `YtdlpError` lleva `details` (`exitCode`, `stdoutChars` y, si no se pudo leer, `stdoutHead` con los primeros 500 caracteres), que van en «Análisis fallido» y en el `cause` de una descarga fallida. El `stderr` se guarda sin códigos de color ANSI y Deno corre con `NO_COLOR=1`: sus errores ensuciaban el log con `\u001b[31m`.
+
 ## Conversión
 
 ### D-070 — Presets cerrados en `shared` · Fase 5 · Vigente

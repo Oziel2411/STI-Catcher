@@ -75,7 +75,7 @@ Todo trabajo pesado (descarga, conversión, procesamiento de grabación) es un *
 
 **Flujo:**
 
-1. El usuario pega una URL. `POST /api/media/probe` ejecuta `yt-dlp -J --no-playlist`.
+1. El usuario pega una URL. `POST /api/media/probe` ejecuta yt-dlp sin descargar, imprimiendo solo los campos que usa (D-116).
 2. El server devuelve título, miniatura, duración, sitio de origen y las resoluciones disponibles, indicando el codec de video de cada una.
 3. El usuario elige resolución y formato de salida: MP4 (default), o solo audio en MP3 o M4A.
 4. `POST /api/jobs/download` crea el job.

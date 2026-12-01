@@ -42,9 +42,35 @@ export function buildBaseArgs({ extractors, denoPath, cacheDir }: YtdlpBaseOptio
   ];
 }
 
-/** `yt-dlp -J`: metadatos y formatos en JSON, sin descargar. La URL siempre después de `--`. */
+export const PROBE_INFO_PREFIX = 'STI_PROBE_INFO ';
+export const PROBE_FORMATS_PREFIX = 'STI_PROBE_FORMATS ';
+export const PROBE_PLAYLIST_PREFIX = 'STI_PROBE_PLAYLIST ';
+
+/**
+ * Análisis sin descargar: se imprimen solo los campos que usa `mapProbeOutput`,
+ * una línea con prefijo por cada cosa. No se usa `-J`: lista cada fragmento de
+ * cada formato, y en un directo que YouTube todavía procesa (post_live) pesó
+ * más de 100 MB. `--flat-playlist` hace que un link de lista no resuelva cada
+ * video; la lista se reconoce por la línea `playlist:`.
+ * `--simulate` es obligatorio: `-O` solo implica simular si todas sus líneas
+ * son de la etapa del video, y la de `playlist:` es posterior (medido: sin él,
+ * yt-dlp descargaba el video).
+ * La URL siempre después de `--`.
+ */
 export function buildProbeArgs(url: string, base: YtdlpBaseOptions): string[] {
-  return [...buildBaseArgs(base), '-J', '--', url];
+  return [
+    ...buildBaseArgs(base),
+    '--simulate',
+    '--flat-playlist',
+    '-O',
+    `${PROBE_INFO_PREFIX}%(.{title,thumbnail,duration,extractor_key,webpage_url,uploader,live_status,is_live,vcodec,acodec,height})j`,
+    '-O',
+    `${PROBE_FORMATS_PREFIX}%(formats.:.{format_id,vcodec,acodec,height})j`,
+    '-O',
+    `playlist:${PROBE_PLAYLIST_PREFIX}%(.{_type,title})j`,
+    '--',
+    url,
+  ];
 }
 
 export const PROGRESS_PREFIX = 'STI_PROGRESS ';
@@ -258,6 +284,34 @@ export function mapProbeOutput(raw: unknown, requestedUrl: string): ProbeRespons
   };
 }
 
+/**
+ * Arma, con las líneas de `buildProbeArgs`, el mismo objeto que daría `-J`
+ * (solo con los campos que usa `mapProbeOutput`). `null` si no vino la línea
+ * del video: la salida está cortada o no es la esperada.
+ */
+export function parseProbePrint(stdout: string): unknown {
+  let info: unknown = null;
+  let formats: unknown = null;
+  const readJson = (text: string): unknown => {
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      return null;
+    }
+  };
+  for (const line of stdout.split(/\r?\n/)) {
+    if (line.startsWith(PROBE_PLAYLIST_PREFIX)) return { _type: 'playlist' };
+    // Con una lista, cada video (sin resolver) también imprime su línea: vale la primera.
+    if (line.startsWith(PROBE_INFO_PREFIX) && info === null) {
+      info = readJson(line.slice(PROBE_INFO_PREFIX.length));
+    } else if (line.startsWith(PROBE_FORMATS_PREFIX) && formats === null) {
+      formats = readJson(line.slice(PROBE_FORMATS_PREFIX.length));
+    }
+  }
+  if (typeof info !== 'object' || info === null) return null;
+  return Array.isArray(formats) ? { ...info, formats } : info;
+}
+
 // --- Progreso de descarga -----------------------------------------------------------
 
 export type DownloadInfo = {
@@ -406,6 +460,7 @@ export type YtdlpErrorCode =
   | 'FORMAT_UNAVAILABLE'
   | 'NETWORK'
   | 'OUTDATED'
+  | 'TOO_LARGE'
   | 'UNKNOWN';
 
 export type YtdlpErrorInfo = { code: YtdlpErrorCode; message: string };
@@ -513,14 +568,34 @@ export function classifyYtdlpError(stderrLines: readonly string[]): YtdlpErrorIn
 
 // --- Ejecución ---------------------------------------------------------------------
 
-/** yt-dlp terminó con error. `info` es el motivo para el usuario; `stderrTail` va al log. */
+/** Lo que va al log además de stderr: sin esto, un fallo sin stderr no dejaba rastro. */
+export type YtdlpFailureDetails = {
+  exitCode?: number | null;
+  /** Caracteres de stdout recibidos (en el análisis). */
+  stdoutChars?: number;
+  /** Comienzo de stdout cuando no se pudo interpretar. */
+  stdoutHead?: string;
+};
+
+/**
+ * Quita los códigos de color ANSI: Deno colorea sus errores aunque yt-dlp
+ * tenga `--color no_color`, y en el log quedaban como `\u001b[31m`.
+ */
+// eslint-disable-next-line no-control-regex -- justamente busca el carácter ESC
+const ANSI_PATTERN = /\u001b\[[0-9;]*[A-Za-z]/g;
+export const stripAnsi = (text: string) => text.replace(ANSI_PATTERN, '');
+
+/** yt-dlp terminó con error. `info` es el motivo para el usuario; `stderrTail` y `details` van al log. */
 export class YtdlpError extends Error {
   override name = 'YtdlpError';
+  readonly stderrTail: readonly string[];
   constructor(
     readonly info: YtdlpErrorInfo,
-    readonly stderrTail: readonly string[],
+    stderrTail: readonly string[],
+    readonly details: YtdlpFailureDetails = {},
   ) {
     super(`yt-dlp falló: ${info.code}`);
+    this.stderrTail = stderrTail.map(stripAnsi);
   }
 }
 
@@ -547,8 +622,14 @@ export type Ytdlp = {
 
 /** El análisis de YouTube tarda 5–10 s; con red lenta puede tardar más. */
 const PROBE_TIMEOUT_MS = 90_000;
-/** La salida de -J de YouTube pesa 100–200 KB; se deja margen amplio. */
-const PROBE_MAX_OUTPUT = 32 * 1024 * 1024;
+/**
+ * La salida de `buildProbeArgs` pesa unos pocos KB (cientos de formatos serían
+ * decenas de KB). Llegar al tope es señal de algo raro: no se intenta leerla.
+ */
+export const PROBE_MAX_OUTPUT = 4 * 1024 * 1024;
+
+const TOO_LARGE_MESSAGE =
+  'El sitio devolvió demasiados datos sobre este video. Pasa con transmisiones en vivo que acaban de terminar y el sitio todavía está procesando: probá de nuevo en unas horas.';
 
 export function createYtdlp(deps: YtdlpDeps): Ytdlp {
   const env = {
@@ -557,6 +638,8 @@ export function createYtdlp(deps: YtdlpDeps): Ytdlp {
     // yt-dlp.exe es Python: que la salida sea UTF-8 aunque la consola use otra página de códigos.
     PYTHONIOENCODING: 'utf-8',
     PYTHONUTF8: '1',
+    // Deno colorea sus errores aunque yt-dlp no use colores.
+    NO_COLOR: '1',
   };
 
   return {
@@ -567,32 +650,45 @@ export function createYtdlp(deps: YtdlpDeps): Ytdlp {
         env,
       });
       const stderr = result.stderr.split(/\r?\n/).filter((line) => line.length > 0);
+      const details: YtdlpFailureDetails = {
+        exitCode: result.exitCode,
+        stdoutChars: result.stdout.length,
+      };
       if (result.timedOut) {
         throw new YtdlpError(
           { code: 'NETWORK', message: 'El sitio tardó demasiado en responder. Probá de nuevo.' },
           stderr,
+          details,
         );
       }
-      if (result.exitCode !== 0) throw new YtdlpError(classifyYtdlpError(stderr), stderr);
-      let json: unknown;
-      try {
-        json = JSON.parse(result.stdout);
-      } catch {
-        throw new YtdlpError(classifyYtdlpError(stderr), stderr);
+      if (result.exitCode !== 0) {
+        throw new YtdlpError(classifyYtdlpError(stderr), stderr, details);
       }
+      if (result.stdout.length >= PROBE_MAX_OUTPUT) {
+        throw new YtdlpError({ code: 'TOO_LARGE', message: TOO_LARGE_MESSAGE }, stderr, details);
+      }
+      const unreadable = () =>
+        new YtdlpError(classifyYtdlpError(stderr), stderr, {
+          ...details,
+          stdoutHead: result.stdout.slice(0, 500),
+        });
+      const raw = parseProbePrint(result.stdout);
+      if (raw === null) throw unreadable();
       try {
-        return mapProbeOutput(json, url);
+        return mapProbeOutput(raw, url);
       } catch (error) {
-        if (error instanceof ProbeParseError && error.message === 'playlist') {
+        if (!(error instanceof ProbeParseError)) throw error;
+        if (error.message === 'playlist') {
           throw new YtdlpError(
             {
               code: 'INVALID_URL',
               message: 'El link es de una lista de reproducción. Pegá el link de un solo video.',
             },
             stderr,
+            details,
           );
         }
-        throw error;
+        throw unreadable();
       }
     },
 
@@ -620,7 +716,9 @@ export function createYtdlp(deps: YtdlpDeps): Ytdlp {
         },
       );
       if (result.exitCode !== 0) {
-        throw new YtdlpError(classifyYtdlpError(result.stderrTail), result.stderrTail);
+        throw new YtdlpError(classifyYtdlpError(result.stderrTail), result.stderrTail, {
+          exitCode: result.exitCode,
+        });
       }
     },
   };

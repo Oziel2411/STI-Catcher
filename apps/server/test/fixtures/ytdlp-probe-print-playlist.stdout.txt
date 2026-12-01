@@ -1,0 +1,3 @@
+STI_PROBE_INFO {"title": "Me at the zoo", "duration": 19, "extractor_key": "Youtube", "webpage_url": "https://www.youtube.com/watch?v=jNQXAC9IVRw"}
+STI_PROBE_FORMATS []
+STI_PROBE_PLAYLIST {"_type": "playlist", "title": "jawed - Videos"}

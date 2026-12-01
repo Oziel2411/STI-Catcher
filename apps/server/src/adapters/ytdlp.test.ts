@@ -10,6 +10,7 @@ import {
   createYtdlpProgressTracker,
   mapProbeOutput,
   outputTemplate,
+  PROBE_MAX_OUTPUT,
   selectFormat,
   YtdlpError,
 } from './ytdlp.ts';
@@ -24,10 +25,14 @@ const base = {
 const valueAfter = (args: string[], flag: string) => args[args.indexOf(flag) + 1];
 
 describe('buildProbeArgs', () => {
-  it('pide JSON de un solo video, con la URL después de "--"', () => {
+  it('pide solo los campos que usa la app (no -J), con la URL después de "--"', () => {
     const args = buildProbeArgs('https://youtu.be/x', base);
-    expect(args).toContain('-J');
+    expect(args).not.toContain('-J');
+    expect(args.filter((a) => a === '-O')).toHaveLength(3);
+    expect(args).toContain('--flat-playlist');
     expect(args).toContain('--no-playlist');
+    // Sin esto, la línea `playlist:` hace que yt-dlp descargue el video.
+    expect(args).toContain('--simulate');
     expect(args).toContain('--ignore-config');
     expect(args.slice(-2)).toEqual(['--', 'https://youtu.be/x']);
   });
@@ -334,22 +339,71 @@ describe('createYtdlp', () => {
       denoDir: 'D:\\sti\\data\\cache\\deno',
     });
 
-  it('probe: parsea el JSON y pasa DENO_DIR y UTF-8 al proceso', async () => {
-    const runCommand = vi.fn<CommandRunner>(() =>
-      Promise.resolve({
-        exitCode: 0,
-        stdout: readFixture('ytdlp-probe-me-at-the-zoo.json'),
-        stderr: '',
-        timedOut: false,
-      }),
-    );
+  const ok = (stdout: string, stderr = ''): CommandRunner =>
+    vi.fn<CommandRunner>(() => Promise.resolve({ exitCode: 0, stdout, stderr, timedOut: false }));
+  const probeError = (runCommand: CommandRunner) =>
+    deps(runCommand)
+      .probe('https://youtu.be/x')
+      .catch((e: unknown) => e) as Promise<YtdlpError>;
+
+  it('probe: lee las líneas impresas y pasa DENO_DIR, UTF-8 y NO_COLOR al proceso', async () => {
+    const runCommand = ok(readFixture('ytdlp-probe-print-me-at-the-zoo.stdout.txt'));
     const probe = await deps(runCommand).probe('https://youtu.be/jNQXAC9IVRw');
     expect(probe.title).toBe('Me at the zoo');
-    const env = runCommand.mock.calls[0]?.[2].env;
-    expect(env).toMatchObject({
+    expect(probe.uploader).toBe('jawed');
+    expect(probe.maxH264Height).toBe(240);
+    expect(probe.hasAudio).toBe(true);
+    expect(vi.mocked(runCommand).mock.calls[0]?.[2].env).toMatchObject({
       DENO_DIR: 'D:\\sti\\data\\cache\\deno',
       PYTHONIOENCODING: 'utf-8',
+      NO_COLOR: '1',
     });
+  });
+
+  it('probe: con la salida impresa da lo mismo que con -J', async () => {
+    const probe = await deps(ok(readFixture('ytdlp-probe-print-me-at-the-zoo.stdout.txt'))).probe(
+      'https://youtu.be/jNQXAC9IVRw',
+    );
+    const fromJ = mapProbeOutput(
+      readJsonFixture('ytdlp-probe-me-at-the-zoo.json'),
+      'https://youtu.be/jNQXAC9IVRw',
+    );
+    expect(probe.resolutions).toEqual(fromJ.resolutions);
+  });
+
+  it('probe: un link de lista se rechaza', async () => {
+    const error = await probeError(ok(readFixture('ytdlp-probe-print-playlist.stdout.txt')));
+    expect(error).toBeInstanceOf(YtdlpError);
+    expect(error.info.message).toContain('lista de reproducción');
+  });
+
+  it('probe: si la salida llega al tope, avisa en vez de intentar leerla', async () => {
+    const error = await probeError(ok('x'.repeat(PROBE_MAX_OUTPUT)));
+    expect(error.info.code).toBe('TOO_LARGE');
+    expect(error.details).toMatchObject({ exitCode: 0, stdoutChars: PROBE_MAX_OUTPUT });
+  });
+
+  it('probe: una salida que no se puede leer deja en el log el código y el comienzo', async () => {
+    const error = await probeError(ok('algo inesperado'));
+    expect(error.info.code).toBe('UNKNOWN');
+    expect(error.details).toEqual({
+      exitCode: 0,
+      stdoutChars: 15,
+      stdoutHead: 'algo inesperado',
+    });
+  });
+
+  it('probe: el stderr del log queda sin códigos de color', async () => {
+    const runCommand: CommandRunner = () =>
+      Promise.resolve({
+        exitCode: 1,
+        stdout: '',
+        stderr: '\u001b[0m\u001b[1m\u001b[31merror\u001b[0m: Uncaught TypeError\n',
+        timedOut: false,
+      });
+    const error = await probeError(runCommand);
+    expect(error.stderrTail).toEqual(['error: Uncaught TypeError']);
+    expect(error.details.exitCode).toBe(1);
   });
 
   it('probe: un error de yt-dlp llega traducido', async () => {

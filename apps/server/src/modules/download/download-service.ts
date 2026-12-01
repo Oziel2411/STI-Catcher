@@ -72,7 +72,7 @@ export function createDownloadService(deps: DownloadServiceDeps): DownloadServic
       } catch (error) {
         if (error instanceof YtdlpError) {
           deps.logger.warn(
-            { url, code: error.info.code, stderr: error.stderrTail },
+            { url, code: error.info.code, ...error.details, stderr: error.stderrTail },
             'Análisis fallido',
           );
           throw new MediaRequestError(error.info.code, error.info.message, 422);
