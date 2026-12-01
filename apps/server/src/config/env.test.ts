@@ -27,6 +27,7 @@ describe('parseConfig', () => {
     expect(config.server).toEqual({ host: '127.0.0.1', port: 3000, https: null });
     expect(config.limits).toEqual({
       maxConcurrentJobs: 2,
+      ffmpegThreads: 0,
       maxUploadBytes: 2048 * 1024 ** 2,
       retentionDays: 14,
       trashDays: 7,

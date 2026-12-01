@@ -158,7 +158,11 @@ async function main(): Promise<void> {
   const bus = createJobEventBus((error) => {
     logger.warn({ err: error }, 'Error en un suscriptor de eventos');
   });
-  const runFfmpeg = createFfmpegRunner(runStreaming, config.tools.ffmpeg);
+  const runFfmpeg = createFfmpegRunner(
+    runStreaming,
+    config.tools.ffmpeg,
+    config.limits.ffmpegThreads,
+  );
   const ffprobe = createFfprobe(runCommand, config.tools.ffprobe);
   // GPU o CPU para comprimir (D-108): se prueba en segundo plano al arrancar.
   const encoderDetection = detectVideoEncoders(runCommand, config.tools.ffmpeg, logger);

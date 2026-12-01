@@ -131,8 +131,8 @@ export type StreamingOptions = {
   /** Cuántas líneas finales de stderr se guardan para diagnosticar errores. */
   stderrTailLines?: number;
   /**
-   * Prioridad «por debajo de lo normal» (D-108): para que una compresión larga
-   * ceda la CPU a la PC compartida y a los demás trabajos.
+   * Prioridad «por debajo de lo normal» (D-108, D-116): para que ffmpeg y yt-dlp
+   * cedan la CPU a la PC compartida y a los demás sistemas.
    */
   lowPriority?: boolean;
 };

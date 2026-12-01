@@ -1056,6 +1056,13 @@ Verificado en el navegador con el server real: «Me at the zoo» con «Para comp
 
 Pendiente: encadenar a una grabación (la sesión de avisos, sobre `create`); verificar Quick Sync con el servicio instalado; sumar D-108 y las rutas a `CLAUDE.md` al mergear.
 
+### D-116 — Los trabajos ceden la CPU · Vigente
+
+El servidor tiene 4 núcleos compartidos con Apache y otros sistemas, y un ffmpeg a pleno los dejaba lentos. Ahora **todo ffmpeg y yt-dlp corre con prioridad baja** (BELOW_NORMAL; los ffmpeg que lanza yt-dlp la heredan en Windows) y `FFMPEG_THREADS` (0 a 64, 0 = ffmpeg decide) limita los núcleos de cada ffmpeg con `-threads N`, puesto justo antes del archivo de salida (`withThreadLimit`). No cambia la calidad (CRF, preset y códecs son los mismos), solo la velocidad: los trabajos tardan más y el equipo sigue respondiendo. Recomendado en el servidor: `MAX_CONCURRENT_JOBS=1` y `FFMPEG_THREADS=2`.
+
+- **Descartado, procesar en el navegador (ffmpeg.wasm / WebCodecs):** el archivo vive en el servidor (habría que bajarlo y volver a subirlo), ffmpeg.wasm es varias veces más lento y el trabajo se perdería al cerrar la pestaña. La grabación ya codifica en el navegador (MediaRecorder).
+- **El merge interno de yt-dlp** queda sin tope de núcleos: es copia de streams, liviano.
+
 ## Deuda técnica
 
 ### DT-001 — Archivos subidos como jobs `upload` · Fase 5

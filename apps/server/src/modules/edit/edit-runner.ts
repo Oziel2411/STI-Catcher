@@ -71,7 +71,6 @@ export function createEditRunner(deps: EditRunnerDeps): JobRunner {
         await deps.runFfmpeg(plan.args, {
           signal,
           totalDurationSeconds: plan.totalDurationSeconds,
-          lowPriority: true,
           onProgress: (p) => {
             reportProgress({
               phase: 'processing',

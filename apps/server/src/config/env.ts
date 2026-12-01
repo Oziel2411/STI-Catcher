@@ -54,6 +54,8 @@ const rawEnvSchema = z
     FFPROBE_PATH: optionalPath,
 
     MAX_CONCURRENT_JOBS: intInRange(1, 8, 2),
+    // Hilos por proceso de ffmpeg (D-116). 0 = ffmpeg decide.
+    FFMPEG_THREADS: intInRange(0, 64, 0),
     MAX_UPLOAD_MB: intInRange(1, 50_000, 2048),
     RETENTION_DAYS: intInRange(0, 3650, 14),
     // Papelera del historial (D-115): días antes de borrar para siempre.
@@ -165,6 +167,8 @@ export type Config = {
   tools: ToolPaths;
   limits: {
     maxConcurrentJobs: number;
+    /** Hilos por ffmpeg; 0 = ffmpeg decide. */
+    ffmpegThreads: number;
     maxUploadBytes: number;
     retentionDays: number;
     trashDays: number;
@@ -251,6 +255,7 @@ export function parseConfig(raw: Record<string, string | undefined>, baseDir: st
     },
     limits: {
       maxConcurrentJobs: env.MAX_CONCURRENT_JOBS,
+      ffmpegThreads: env.FFMPEG_THREADS,
       maxUploadBytes: env.MAX_UPLOAD_MB * MB,
       retentionDays: env.RETENTION_DAYS,
       trashDays: env.TRASH_DAYS,

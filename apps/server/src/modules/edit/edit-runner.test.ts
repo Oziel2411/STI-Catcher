@@ -71,7 +71,6 @@ describe('createEditRunner', () => {
     const [args, options] = runFfmpeg.mock.calls[0] ?? [];
     expect(args?.[args.indexOf('-i') + 1]).toBe(`${STORAGE}\\files\\${SOURCE_ID}.mp4`);
     expect(args?.at(-1)).toBe(`${STORAGE}\\tmp\\${JOB_ID}.mp4`);
-    expect(options?.lowPriority).toBe(true);
     expect(options?.totalDurationSeconds).toBe(2);
     expect(progress.map((p) => [p.phase, p.percent])).toEqual([
       ['processing', 0],

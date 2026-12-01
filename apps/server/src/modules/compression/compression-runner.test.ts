@@ -93,11 +93,10 @@ describe('createCompressionRunner', () => {
     const { runner, context, runFfmpeg, progress } = setup(quality);
     const result = await runner.run(context);
 
-    const [args, options] = runFfmpeg.mock.calls[0] ?? [];
+    const [args] = runFfmpeg.mock.calls[0] ?? [];
     expect(args?.[args.indexOf('-i') + 1]).toBe(`${STORAGE}\\files\\${SOURCE_ID}.mov`);
     expect(args?.at(-1)).toBe(`${STORAGE}\\tmp\\${JOB_ID}.mp4`);
     expect(args?.[args.indexOf('-c:v') + 1]).toBe('h264_qsv');
-    expect(options?.lowPriority).toBe(true);
     expect(progress.map((p) => p.percent)).toEqual([0, 50]);
     expect(result.output).toEqual({
       tempPath: `${STORAGE}\\tmp\\${JOB_ID}.mp4`,
